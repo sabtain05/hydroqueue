@@ -13,3 +13,5 @@ Thumbs.db
 *.tgz
 .vscode/
 .idea/
+package-lock.json
+yarn.lock
