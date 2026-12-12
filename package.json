@@ -1,0 +1,70 @@
+{
+  "name": "hydroqueue",
+  "version": "1.0.0",
+  "description": "Zero-dependency, framework-agnostic pre-hydration DOM event capture and replay engine for SSR applications.",
+  "keywords": [
+    "hydration",
+    "ssr",
+    "event-replay",
+    "pre-hydration",
+    "nextjs",
+    "react",
+    "nuxt",
+    "sveltekit",
+    "astro",
+    "shadow-dom",
+    "performance",
+    "zero-dependency"
+  ],
+  "homepage": "https://github.com/sabtain05/hydroqueue#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sabtain05/hydroqueue.git"
+  },
+  "bugs": {
+    "url": "https://github.com/sabtain05/hydroqueue/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Sabtain Ali",
+    "email": "sabtainalipk144@gmail.com",
+    "url": "https://github.com/sabtain05"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.mjs",
+      "require": "./dist/index.cjs"
+    },
+    "./bootstrap": {
+      "types": "./dist/bootstrap.d.ts",
+      "import": "./dist/bootstrap.mjs",
+      "require": "./dist/bootstrap.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/finalize-build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs",
+    "size": "node scripts/check-size.mjs",
+    "prepublishOnly": "npm run typecheck && npm run build && npm test"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}

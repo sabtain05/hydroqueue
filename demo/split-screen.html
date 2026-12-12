@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>hydroqueue — Pre-Hydration Dead Zone Split-Screen Demo</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --panel: #121826;
+    --card: #192234;
+    --border: #26324a;
+    --text: #e6edf7;
+    --muted: #8b9bb4;
+    --danger: #f43f5e;
+    --success: #10b981;
+    --accent: #38bdf8;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  header {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .brand h1 span { color: var(--accent); }
+  .brand p { color: var(--muted); font-size: 0.92rem; margin-top: 4px; }
+  .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+  .ctrl-btn {
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: transform 120ms ease, border-color 120ms ease;
+  }
+  .ctrl-btn:hover { border-color: var(--accent); }
+  .ctrl-btn:active { transform: scale(0.97); }
+  .ctrl-btn.primary {
+    background: var(--accent);
+    color: #061320;
+    border-color: var(--accent);
+  }
+  .progress-wrap {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+  }
+  .progress-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .phase-badge {
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    background: rgba(245, 158, 11, 0.16);
+    color: var(--warn);
+  }
+  .phase-badge.hydrated {
+    background: rgba(16, 185, 129, 0.16);
+    color: var(--success);
+  }
+  .bar-track {
+    height: 8px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--warn), var(--accent), var(--success));
+    transition: width 50ms linear;
+  }
+  .grid {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 20px;
+    flex: 1;
+  }
+  .pane {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .pane.bad { border-top: 3px solid var(--danger); }
+  .pane.good { border-top: 3px solid var(--success); }
+  .pane-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .pane-head h2 { font-size: 1.05rem; font-weight: 700; }
+  .tag {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .tag.bad { background: rgba(244, 63, 94, 0.15); color: var(--danger); }
+  .tag.good { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+  .product {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .product-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .product-title { font-weight: 700; font-size: 1rem; }
+  .price { font-weight: 700; color: var(--accent); }
+  .buy-btn {
+    width: 100%;
+    padding: 13px 16px;
+    border-radius: 10px;
+    border: none;
+    background: #2563eb;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    transition: transform 120ms ease, opacity 120ms ease, box-shadow 180ms ease;
+  }
+  .buy-btn:active { transform: scale(0.98); }
+  .buy-btn[data-hq-pending="true"] {
+    opacity: 0.82;
+    cursor: progress;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.45);
+    animation: hqPulse 900ms ease-in-out infinite;
+  }
+  .buy-btn[data-hq-pending="true"]::after {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #ffffff;
+    animation: spin 650ms linear infinite;
+  }
+  @keyframes hqPulse {
+    0%, 100% { transform: scale(0.99); }
+    50% { transform: scale(1.01); }
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-align: center;
+  }
+  .stat-val { font-size: 1.25rem; font-weight: 800; }
+  .stat-lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+  .drawer {
+    background: #0e1624;
+    border: 1px dashed var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 0.85rem;
+    color: var(--muted);
+    transition: border-color 180ms ease, background 180ms ease;
+  }
+  .drawer.open {
+    border-style: solid;
+    border-color: var(--success);
+    background: rgba(16, 185, 129, 0.1);
+    color: var(--text);
+  }
+  .log {
+    background: #090d14;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    min-height: 112px;
+    max-height: 140px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-item.bad { color: #fda4af; }
+  .log-item.good { color: #6ee7b7; }
+  .log-item.info { color: #93c5fd; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1><span>hydroqueue</span> — Pre-Hydration Dead Zone Demo</h1>
+    <p>Simulated 3G mobile hydration window (2,500 ms). Click "Add to Cart" before JS finishes loading.</p>
+  </div>
+  <div class="controls">
+    <button class="ctrl-btn" id="resetBtn">Simulate 3G Reload (2.5s)</button>
+    <button class="ctrl-btn primary" id="autoBtn">Auto-Run 3 Rage Clicks</button>
+  </div>
+</header>
+
+<section class="progress-wrap">
+  <div class="progress-top">
+    <span id="timerText">Downloading & parsing JS bundle... 0 ms / 2500 ms</span>
+    <span class="phase-badge" id="phaseBadge">PRE-HYDRATION DEAD ZONE</span>
+  </div>
+  <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+</section>
+
+<main class="grid">
+  <section class="pane bad" id="stdPane">
+    <div class="pane-head">
+      <h2>Standard SSR App</h2>
+      <span class="tag bad">No Replay</span>
+    </div>
+    <div class="product">
+      <div class="product-top">
+        <span class="product-title">Pro Wireless Headphones</span>
+        <span class="price">$199</span>
+      </div>
+      <button class="buy-btn" id="stdBuyBtn" data-hq-ignore>Add to Cart</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-val" id="stdClicks">0</div><div class="stat-lbl">User Clicks</div></div>
+      <div class="stat"><div class="stat-val" id="stdDropped" style="color: var(--danger)">0</div><div class="stat-lbl">Dropped</div></div>
+      <div class="stat"><div class="stat-val" id="stdCart">0</div><div class="stat-lbl">Cart Items</div></div>
+    </div>
+    <div class="drawer" id="stdDrawer">Cart Drawer: Closed (0 items)</div>
+    <div class="log" id="stdLog"></div>
+  </section>
+
+  <section class="pane good" id="hqPane">
+    <div class="pane-head">
+      <h2>SSR App + hydroqueue</h2>
+      <span class="tag good">533 B Bootstrap</span>
+    </div>
+    <div class="product">
+      <div class="product-top">
+        <span class="product-title">Pro Wireless Headphones</span>
+        <span class="price">$199</span>
+      </div>
+      <button class="buy-btn" id="hqBuyBtn">Add to Cart</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-val" id="hqClicks">0</div><div class="stat-lbl">User Clicks</div></div>
+      <div class="stat"><div class="stat-val" id="hqQueued" style="color: var(--accent)">0</div><div class="stat-lbl">Buffered (Deduped)</div></div>
+      <div class="stat"><div class="stat-val" id="hqCart" style="color: var(--success)">0</div><div class="stat-lbl">Cart Items</div></div>
+    </div>
+    <div class="drawer" id="hqDrawer">Cart Drawer: Closed (0 items)</div>
+    <div class="log" id="hqLog"></div>
+  </section>
+</main>
+
+<script>
+const HYDRATION_MS = 2500;
+let hydrated = false;
+let startTime = 0;
+let rafId = 0;
+let hydrateTimer = 0;
+let autoTimers = [];
+
+const stdBuyBtn = document.getElementById("stdBuyBtn");
+const hqBuyBtn = document.getElementById("hqBuyBtn");
+const stdClicksEl = document.getElementById("stdClicks");
+const stdDroppedEl = document.getElementById("stdDropped");
+const stdCartEl = document.getElementById("stdCart");
+const stdDrawer = document.getElementById("stdDrawer");
+const stdLog = document.getElementById("stdLog");
+
+const hqClicksEl = document.getElementById("hqClicks");
+const hqQueuedEl = document.getElementById("hqQueued");
+const hqCartEl = document.getElementById("hqCart");
+const hqDrawer = document.getElementById("hqDrawer");
+const hqLog = document.getElementById("hqLog");
+
+const timerText = document.getElementById("timerText");
+const phaseBadge = document.getElementById("phaseBadge");
+const barFill = document.getElementById("barFill");
+
+let stdClicks = 0;
+let stdDropped = 0;
+let stdCart = 0;
+let hqClicks = 0;
+let hqCart = 0;
+
+function addLog(container, msg, cls) {
+  const el = document.createElement("div");
+  el.className = "log-item " + cls;
+  const elapsed = Math.min(HYDRATION_MS, Math.max(0, Math.round(performance.now() - startTime)));
+  el.textContent = "[" + elapsed + "ms] " + msg;
+  container.appendChild(el);
+  container.scrollTop = container.scrollHeight;
+}
+
+function installInlineBootstrap() {
+  if (window.__HQ__ && window.__HQ__.d) window.__HQ__.d();
+  ((d, w) => {
+    let q = [], p = [], v = ["click", "submit", "change"],
+      s = "button,a:not([target=_blank]):not([download]),input[type=submit],input[type=button],input[type=reset],input[type=image],input[type=checkbox],input[type=radio],[role=button],[data-hq]",
+      a = "data-hq-",
+      h = e => {
+        let y = e.type, t = e.target, c = e.composedPath ? e.composedPath() : [t], l;
+        if (e.defaultPrevented || (y == "click" && (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey))) return;
+        for (let n of c) if (n && n.nodeType == 1) {
+          if (n.hasAttribute(a + "ignore")) return;
+          if (y == "click" && !l && n.matches(s)) l = n;
+        }
+        l = l || (y != "click" && t && t.nodeType == 1 ? t : 0);
+        if (!l) return;
+        if (l !== hqBuyBtn) return;
+        y == "change" || (e.preventDefault(), e.stopImmediatePropagation());
+        l.setAttribute(a + "pending", "true");
+        p.includes(l) || p.push(l);
+        hqClicks += 1;
+        hqClicksEl.textContent = String(hqClicks);
+        let o = { e, y, t, el: l, p: [...c], ts: Date.now() };
+        let i = q.findIndex(x => x.y == y && x.el == l);
+        if (i < 0) {
+          q.push(o);
+          addLog(hqLog, "Captured click -> set data-hq-pending=\"true\"", "info");
+        } else {
+          addLog(hqLog, "Rage click deduplicated (kept 1 queued event)", "info");
+        }
+        hqQueuedEl.textContent = String(q.length);
+      },
+      f = m => v.forEach(x => d[m + "EventListener"](x, h, !0));
+    f("add");
+    w.__HQ__ = { q, p, a: !0, t: Date.now(), d: () => { w.__HQ__.a = !1; f("remove"); } };
+  })(document, window);
+}
+
+function flushDemoQueue() {
+  const store = window.__HQ__;
+  if (!store) return;
+  store.d();
+  for (const el of store.p) el.removeAttribute("data-hq-pending");
+  store.p.length = 0;
+  const entries = store.q.splice(0, store.q.length);
+  hqQueuedEl.textContent = "0";
+  for (const entry of entries) {
+    const target = entry.p[0] && entry.p[0].isConnected ? entry.p[0] : entry.el;
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, composed: true }));
+  }
+}
+
+stdBuyBtn.addEventListener("click", () => {
+  stdClicks += 1;
+  stdClicksEl.textContent = String(stdClicks);
+  if (!hydrated) {
+    stdDropped += 1;
+    stdDroppedEl.textContent = String(stdDropped);
+    addLog(stdLog, "Click vanished in pre-hydration dead zone", "bad");
+    return;
+  }
+  stdCart += 1;
+  stdCartEl.textContent = String(stdCart);
+  stdDrawer.classList.add("open");
+  stdDrawer.textContent = "Cart Drawer: OPEN (" + stdCart + " item" + (stdCart > 1 ? "s" : "") + ")";
+  addLog(stdLog, "Hydrated click handled -> Cart opened", "good");
+});
+
+hqBuyBtn.addEventListener("click", () => {
+  if (!hydrated) return;
+  hqCart += 1;
+  hqCartEl.textContent = String(hqCart);
+  hqDrawer.classList.add("open");
+  hqDrawer.textContent = "Cart Drawer: OPEN (" + hqCart + " item" + (hqCart > 1 ? "s" : "") + ")";
+  addLog(hqLog, "Replayed on hydration -> Cart drawer opened instantly!", "good");
+});
+
+function updateBar() {
+  const elapsed = Math.min(HYDRATION_MS, performance.now() - startTime);
+  const pct = (elapsed / HYDRATION_MS) * 100;
+  barFill.style.width = pct.toFixed(1) + "%";
+  if (elapsed < HYDRATION_MS) {
+    timerText.textContent = "Downloading & parsing JS bundle... " + Math.round(elapsed) + " ms / " + HYDRATION_MS + " ms";
+    rafId = requestAnimationFrame(updateBar);
+  } else {
+    timerText.textContent = "Hydration complete at " + HYDRATION_MS + " ms";
+  }
+}
+
+function startSimulation() {
+  clearTimeout(hydrateTimer);
+  cancelAnimationFrame(rafId);
+  for (const t of autoTimers) clearTimeout(t);
+  autoTimers = [];
+
+  hydrated = false;
+  stdClicks = 0;
+  stdDropped = 0;
+  stdCart = 0;
+  hqClicks = 0;
+  hqCart = 0;
+
+  stdClicksEl.textContent = "0";
+  stdDroppedEl.textContent = "0";
+  stdCartEl.textContent = "0";
+  stdDrawer.classList.remove("open");
+  stdDrawer.textContent = "Cart Drawer: Closed (0 items)";
+  stdLog.innerHTML = "";
+
+  hqClicksEl.textContent = "0";
+  hqQueuedEl.textContent = "0";
+  hqCartEl.textContent = "0";
+  hqDrawer.classList.remove("open");
+  hqDrawer.textContent = "Cart Drawer: Closed (0 items)";
+  hqLog.innerHTML = "";
+  hqBuyBtn.removeAttribute("data-hq-pending");
+
+  phaseBadge.textContent = "PRE-HYDRATION DEAD ZONE";
+  phaseBadge.classList.remove("hydrated");
+  barFill.style.width = "0%";
+
+  startTime = performance.now();
+  installInlineBootstrap();
+  addLog(stdLog, "HTML painted (FCP). JS bundle still downloading...", "info");
+  addLog(hqLog, "HTML painted (FCP). Inline bootstrap armed.", "info");
+
+  rafId = requestAnimationFrame(updateBar);
+  hydrateTimer = setTimeout(() => {
+    hydrated = true;
+    phaseBadge.textContent = "HYDRATED";
+    phaseBadge.classList.add("hydrated");
+    barFill.style.width = "100%";
+    addLog(stdLog, "App hydrated. Earlier clicks were lost.", "bad");
+    addLog(hqLog, "App hydrated -> calling flushHydrationQueue()", "info");
+    flushDemoQueue();
+  }, HYDRATION_MS);
+}
+
+document.getElementById("resetBtn").addEventListener("click", startSimulation);
+document.getElementById("autoBtn").addEventListener("click", () => {
+  startSimulation();
+  [600, 1050, 1500].forEach((ms) => {
+    autoTimers.push(setTimeout(() => {
+      stdBuyBtn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      hqBuyBtn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+    }, ms));
+  });
+});
+
+startSimulation();
+</script>
+</body>
+</html>
